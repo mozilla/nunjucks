@@ -54,7 +54,13 @@ function walk(ast, func, depthFirst) {
     }
   } else {
     const props = ast.fields.map((field) => ast[field]);
-    const propsT = mapCOW(props, (prop) => walk(prop, func, depthFirst));
+    const propsT = mapCOW(props, (prop) => {
+      // Compare.ops is an array, not a NodeList.
+      if (Array.isArray(prop) && ast instanceof nodes.Compare) {
+        return mapCOW(prop, (item) => walk(item, func, depthFirst));
+      }
+      return walk(prop, func, depthFirst);
+    });
 
     if (propsT !== props) {
       ast = new nodes[ast.typename](ast.lineno, ast.colno);

@@ -782,6 +782,8 @@ Examples:
 {% if i == 0 %}...{% endif %}
 ```
 
+Chained comparisons follow Jinja: `0 < n < 10` means `0 < n and n < 10` (each middle value is evaluated once). Chains using `==`, `!=`, `===`, and `!==` also changed meaning: `2 == 2 == 2` was `false` and is now `true`.
+
 ### Logic
 
 * `and`

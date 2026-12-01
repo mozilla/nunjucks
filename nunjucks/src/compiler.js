@@ -440,12 +440,38 @@ class Compiler extends Obj {
   }
 
   compileCompare(node, frame) {
-    this.compile(node.expr, frame);
+    // A single comparison stays a plain JS operator expression (`a < b`, `a == b`, ...).
+    if (node.ops.length === 1) {
+      this.compile(node.expr, frame);
+      this._emit(` ${compareOps[node.ops[0].type]} `);
+      this.compile(node.ops[0].expr, frame);
+      return;
+    }
 
-    node.ops.forEach((op) => {
-      this._emit(` ${compareOps[op.type]} `);
+    // Jinja: `a op1 b op2 c` is `a op1 b and b op2 c` (middles once; later operands skipped after a false result).
+    const left = this._tmpid();
+    const right = this._tmpid();
+
+    this._emit('((function(){');
+    this._emit(`var ${left}=(`);
+    this.compile(node.expr, frame);
+    this._emit(`);var ${right};`);
+
+    node.ops.forEach((op, i) => {
+      this._emit(`${right}=(`);
       this.compile(op.expr, frame);
+      this._emit(');');
+
+      const cmp = `${left} ${compareOps[op.type]} ${right}`;
+      if (i < node.ops.length - 1) {
+        this._emit(`if(!(${cmp})){return false;}`);
+        this._emit(`${left}=${right};`);
+      } else {
+        this._emit(`return ${cmp};`);
+      }
     });
+
+    this._emit('})())');
   }
 
   compileLookupVal(node, frame) {
