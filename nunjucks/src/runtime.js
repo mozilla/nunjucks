@@ -216,13 +216,17 @@ function suppressValue(val, autoescape) {
   return val;
 }
 
-function ensureDefined(val, lineno, colno) {
+function ensureDefined(val, lineno, colno, path) {
   if (val === null || val === undefined) {
-    throw new lib.TemplateError(
+    const err = new lib.TemplateError(
       'attempted to output null or undefined value',
       lineno + 1,
       colno + 1
     );
+    // Remember which template the line and column refer to. Inside an
+    // imported macro it is not the template that is being rendered.
+    err.path = path;
+    throw err;
   }
   return val;
 }

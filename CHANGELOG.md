@@ -1,6 +1,14 @@
 Changelog
 =========
 
+3.2.5 (unreleased)
+------------------
+
+* With `throwOnUndefined`, an undefined value output inside an imported macro
+  is now reported with the path of the template that defines the macro, instead
+  of the path of the calling template. Fixes
+  [#1559](https://github.com/mozilla/nunjucks/issues/1559).
+
 3.2.4 (Apr 13 2023)
 ------------------
 
