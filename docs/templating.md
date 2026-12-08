@@ -797,6 +797,23 @@ Examples:
 {% if (x < 5 or y < 5) and foo %}...{% endif %}
 ```
 
+### Tests
+
+A test checks a value and gives `true` or `false`. Use the `is` operator to
+apply one, and `is not` to negate the result. A test that takes an argument is
+called like a function:
+
+```jinja
+{% if numUsers is odd %}...{% endif %}
+{% if numUsers is not divisibleby(3) %}...{% endif %}
+{{ "yes" if foo is defined else "no" }}
+```
+
+Nunjucks comes with several [builtin tests](#builtin-tests), and you can
+[add your own](api#custom-tests) as well. The
+[`select`](#select) and [`reject`](#reject) filters also accept the name of a
+test.
+
 ### If Expression
 
 Similar to javascript's ternary operator, you can use `if` as if it were an
@@ -1959,5 +1976,423 @@ Count and output the number of words in a string:
 Alternatively, it's easy to [read the JavaScript
 code](https://github.com/mozilla/nunjucks/blob/master/nunjucks/src/filters.js)
 that implements these filters.
+
+## Builtin Tests
+
+Tests are used with the `is` operator, as in `{{ 3 is odd }}` or
+`{% if foo is not defined %}`. See [Tests](#tests). A test that takes an
+argument is written like a function call, such as `divisibleby(3)`.
+
+### callable
+
+Output `true` if the value is a function.
+
+**Input**
+
+```jinja
+{{ myFunc is callable }}
+{{ 1 is callable }}
+```
+
+**Output** (with `myFunc` set to a function)
+
+```
+true
+false
+```
+
+### defined
+
+Output `true` if the value is not `undefined`. Note that `null` counts as
+defined.
+
+**Input**
+
+```jinja
+{{ foo is defined }}
+{{ bar is defined }}
+```
+
+**Output** (with `foo` set to `null` and `bar` not set)
+
+```
+true
+false
+```
+
+### divisibleby(num)
+
+Output `true` if the value is evenly divisible by `num`.
+
+**Input**
+
+```jinja
+{{ 6 is divisibleby(3) }}
+{{ 7 is divisibleby(3) }}
+```
+
+**Output**
+
+```
+true
+false
+```
+
+### equalto(other) (aliased as eq, sameas)
+
+Output `true` if the value is strictly equal (`===`) to `other`.
+
+**Input**
+
+```jinja
+{{ 5 is equalto(5) }}
+{{ 5 is eq(5) }}
+{{ "5" is sameas(5) }}
+```
+
+**Output**
+
+```
+true
+true
+false
+```
+
+### escaped
+
+Output `true` if the value has been marked as safe, for example by the
+[`safe`](#safe) filter. Ordinary strings are not escaped in this sense, even
+when autoescaping is on.
+
+**Input**
+
+```jinja
+{{ "<b>" is escaped }}
+{{ ("<b>" | safe) is escaped }}
+```
+
+**Output**
+
+```
+false
+true
+```
+
+### even
+
+Output `true` if the value is divisible by 2.
+
+**Input**
+
+```jinja
+{{ 4 is even }}
+{{ 3 is even }}
+```
+
+**Output**
+
+```
+true
+false
+```
+
+### falsy
+
+Output `true` if the value is falsy in JavaScript terms (`false`, `0`, `""`,
+`null`, `undefined` or `NaN`). Unlike in Python, an empty array or object is
+not falsy.
+
+**Input**
+
+```jinja
+{{ 0 is falsy }}
+{{ "" is falsy }}
+{{ [] is falsy }}
+```
+
+**Output**
+
+```
+true
+true
+false
+```
+
+### ge(other)
+
+Output `true` if the value is greater than or equal to `other`.
+
+**Input**
+
+```jinja
+{{ 5 is ge(5) }}
+{{ 4 is ge(5) }}
+```
+
+**Output**
+
+```
+true
+false
+```
+
+### greaterthan(other) (aliased as gt)
+
+Output `true` if the value is greater than `other`.
+
+**Input**
+
+```jinja
+{{ 5 is greaterthan(4) }}
+{{ 5 is gt(5) }}
+```
+
+**Output**
+
+```
+true
+false
+```
+
+### iterable
+
+Output `true` if the value can be iterated over, such as an array, a string, a
+`Map` or a `Set`. Plain objects are not iterable.
+
+**Input**
+
+```jinja
+{{ [1, 2] is iterable }}
+{{ "ab" is iterable }}
+{{ 1 is iterable }}
+```
+
+**Output**
+
+```
+true
+true
+false
+```
+
+### le(other)
+
+Output `true` if the value is less than or equal to `other`.
+
+**Input**
+
+```jinja
+{{ 5 is le(5) }}
+{{ 6 is le(5) }}
+```
+
+**Output**
+
+```
+true
+false
+```
+
+### lessthan(other) (aliased as lt)
+
+Output `true` if the value is less than `other`.
+
+**Input**
+
+```jinja
+{{ 5 is lessthan(6) }}
+{{ 5 is lt(5) }}
+```
+
+**Output**
+
+```
+true
+false
+```
+
+### lower
+
+Output `true` if the string is all lowercase. The value must be a string.
+
+**Input**
+
+```jinja
+{{ "abc" is lower }}
+{{ "Abc" is lower }}
+```
+
+**Output**
+
+```
+true
+false
+```
+
+### mapping
+
+Output `true` if the value is an object or a `Map`. Arrays, sets, `null` and
+`undefined` are not mappings.
+
+**Input**
+
+```jinja
+{{ {a: 1} is mapping }}
+{{ [1] is mapping }}
+```
+
+**Output**
+
+```
+true
+false
+```
+
+### ne(other)
+
+Output `true` if the value is not strictly equal (`!==`) to `other`.
+
+**Input**
+
+```jinja
+{{ 5 is ne(4) }}
+{{ 5 is ne(5) }}
+```
+
+**Output**
+
+```
+true
+false
+```
+
+### null
+
+Output `true` if the value is `null`. `undefined` is not `null`.
+
+**Input**
+
+```jinja
+{{ foo is null }}
+{{ bar is null }}
+```
+
+**Output** (with `foo` set to `null` and `bar` not set)
+
+```
+true
+false
+```
+
+### number
+
+Output `true` if the value is a number.
+
+**Input**
+
+```jinja
+{{ 1 is number }}
+{{ "1" is number }}
+```
+
+**Output**
+
+```
+true
+false
+```
+
+### odd
+
+Output `true` if the value is odd. Negative numbers are not detected: `-3 is
+odd` gives `false`.
+
+**Input**
+
+```jinja
+{{ 3 is odd }}
+{{ 4 is odd }}
+```
+
+**Output**
+
+```
+true
+false
+```
+
+### string
+
+Output `true` if the value is a string.
+
+**Input**
+
+```jinja
+{{ "a" is string }}
+{{ 1 is string }}
+```
+
+**Output**
+
+```
+true
+false
+```
+
+### truthy
+
+Output `true` if the value is truthy in JavaScript terms, the opposite of
+[`falsy`](#falsy).
+
+**Input**
+
+```jinja
+{{ 1 is truthy }}
+{{ "" is truthy }}
+```
+
+**Output**
+
+```
+true
+false
+```
+
+### undefined
+
+Output `true` if the value is `undefined`.
+
+**Input**
+
+```jinja
+{{ foo is undefined }}
+```
+
+**Output** (with `foo` not set)
+
+```
+true
+```
+
+### upper
+
+Output `true` if the string is all uppercase. The value must be a string.
+
+**Input**
+
+```jinja
+{{ "ABC" is upper }}
+{{ "Abc" is upper }}
+```
+
+**Output**
+
+```
+true
+false
+```
+
+The builtin tests are implemented in
+[tests.js](https://github.com/mozilla/nunjucks/blob/master/nunjucks/src/tests.js).
 
 {% endraw %}

@@ -266,6 +266,23 @@ Get the filter, which is just a function, named **name**.
 {% endapi %}
 
 {% api %}
+addTest
+env.addTest(name, func)
+
+Add a custom test named **name** which calls **func** whenever invoked with
+the `is` operator. Returns `env` for further method chaining. See
+[Custom Tests](#custom-tests).
+
+{% endapi %}
+
+{% api %}
+getTest
+env.getTest(name)
+Get the test, which is just a function, named **name**. Throws an error if no
+such test exists.
+{% endapi %}
+
+{% api %}
 addExtension
 env.addExtension(name, ext)
 
@@ -886,6 +903,49 @@ Make sure to call the callback with two arguments: `callback(err, res)`. `err` c
 Note: When precompiling, **you must tell the precompiler the names of
 all asynchronous filters**. See
 [Precompiling](#precompiling).
+
+## Custom Tests
+
+To install a custom test, use the `Environment` method `addTest`.
+A test is a function that takes the value being tested as the first
+argument and the argument passed to the test, if any, as the second. It
+must return `true` (strictly, not just a truthy value) for the test to
+pass. Tests are applied with the `is` operator; see
+[Tests](templating#tests) and the
+[builtin tests](templating#builtin-tests).
+
+```js
+var nunjucks = require('nunjucks');
+var env = new nunjucks.Environment();
+
+env.addTest('positive', function(num) {
+    return num > 0;
+});
+
+env.addTest('longer_than', function(str, length) {
+    return str.length > length;
+});
+```
+
+Here is how they are used:
+
+```jinja
+{% if balance is positive %}in credit{% endif %}
+{% if balance is not positive %}overdrawn{% endif %}
+{% if title is longer_than(10) %}long title{% endif %}
+```
+
+The function is called with the template context as `this`. A custom test
+can also be passed by name to the
+[`select`](templating#select) and [`reject`](templating#reject) filters:
+
+```jinja
+{{ [1, -2, 3] | select("positive") | join(",") }}
+```
+
+Tests are looked up by name when the template is rendered, so a test must
+be added to the environment before any template that uses it is rendered.
+Using an unknown test throws a `test not found` error.
 
 ## Custom Tags
 
