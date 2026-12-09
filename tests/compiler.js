@@ -845,6 +845,28 @@
           done();
         });
       });
+
+      it('should report the macro template path for undefined output in an imported macro', function(done) {
+        var tmplStr = [
+          '{% from "macro-output-undefined.njk" import form %}',
+          '{{ form() }}',
+        ].join('\n');
+        var env = new Environment(new Loader('tests/templates'), {
+          throwOnUndefined: true
+        });
+        var tmpl = new Template(tmplStr, env, 'page.njk');
+
+        tmpl.render({apiUrl: '/api'}, function(err, res) {
+          expect(res).to.be(undefined);
+          // The loader resolves the imported template to its full path
+          expect(err.toString()).to.match(new RegExp([
+            '^Template render error: \\(page\\.njk\\)',
+            ' \\([^)]*macro-output-undefined\\.njk\\) \\[Line 2, Column 15\\]',
+            '  attempted to output null or undefined value$',
+          ].join('\n')));
+          done();
+        });
+      });
     }
 
     it('should throw exceptions from included templates when called synchronously', function() {
