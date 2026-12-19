@@ -1,6 +1,12 @@
 Changelog
 =========
 
+Unreleased
+----------
+
+* Allow JavaScript keywords as template variable names in asynchronous loops,
+  consistent with synchronous loops ([#743](https://github.com/mozilla/nunjucks/issues/743)).
+
 3.2.4 (Apr 13 2023)
 ------------------
 
