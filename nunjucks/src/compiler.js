@@ -765,22 +765,21 @@ class Compiler extends Obj {
       const arrayLen = node.name.children.length;
       this._emit(`runtime.${asyncMethod}(${arr}, ${arrayLen}, function(`);
 
-      node.name.children.forEach((name) => {
-        this._emit(`${name.value},`);
-      });
-
+      const ids = node.name.children.map(() => this._tmpid());
+      this._emit(ids.join(',') + ',');
       this._emit(i + ',' + len + ',next) {');
 
-      node.name.children.forEach((name) => {
-        const id = name.value;
-        frame.set(id, id);
-        this._emitLine(`frame.set("${id}", ${id});`);
+      node.name.children.forEach((name, index) => {
+        const id = ids[index];
+        frame.set(name.value, id);
+        this._emitLine(`frame.set("${name.value}", ${id});`);
       });
     } else {
-      const id = node.name.value;
+      const name = node.name.value;
+      const id = this._tmpid();
       this._emitLine(`runtime.${asyncMethod}(${arr}, 1, function(${id}, ${i}, ${len},next) {`);
-      this._emitLine('frame.set("' + id + '", ' + id + ');');
-      frame.set(id, id);
+      this._emitLine(`frame.set("${name}", ${id});`);
+      frame.set(name, id);
     }
 
     this._emitLoopBindings(node, arr, i, len);

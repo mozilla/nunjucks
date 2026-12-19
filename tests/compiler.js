@@ -327,6 +327,18 @@
             { arr: [1, 2, 3, 4, 5] },
             '12345');
         });
+        it('should bind a JavaScript keyword as a template variable', function() {
+          equal(
+            '{% ' + block + ' class in arr %}{{ loop.index }}:{{ class }};{% ' + end + ' %}',
+            { arr: ['a', 'b'] },
+            '1:a;2:b;');
+        });
+        it('should bind a JavaScript keyword among destructured template variables', function() {
+          equal(
+            '{% ' + block + ' class, amount in arr %}{{ class }}={{ amount }};{% ' + end + ' %}',
+            { arr: [['a', 1], ['b', 2]] },
+            'a=1;b=2;');
+        });
         it('should loop normally with an {% else %} tag and non-empty array', function() {
           equal(
             '{% ' + block + ' i in arr %}{{ i }}{% else %}empty{% ' + end + ' %}',
