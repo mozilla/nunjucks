@@ -417,6 +417,12 @@
         'one\n  two\n');
       equal('{{ "one\ntwo\n" | indent(2, true) }}',
         '  one\n  two\n');
+      equal('{{ "a\n\n" | indent(2, true) }}',
+        '  a\n  \n');
+      equal('{{ "a\n " | indent(2, true) }}',
+        '  a\n   ');
+      equal('{{ "" | safe | indent(2, true) }}',
+        '  ');
       equal('{{ "one\r\ntwo\r\n" | indent(2, true) }}',
         '  one\r\n  two\r\n');
 

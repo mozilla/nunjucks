@@ -183,7 +183,7 @@ function indent(str, width, indentfirst) {
 
   const lastIndex = lines.length - 1;
   const res = lines.map((l, i) => {
-    if ((i === 0 && !indentfirst) || (i === lastIndex && l === '')) {
+    if ((i === 0 && !indentfirst) || (i > 0 && i === lastIndex && l === '')) {
       return l;
     }
     return `${sp}${l}`;

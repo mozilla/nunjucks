@@ -1,6 +1,12 @@
 Changelog
 =========
 
+3.2.5 (unreleased)
+------------------
+
+* `indent` filter no longer indents the empty segment after a trailing newline.
+  Fixes [#1447](https://github.com/mozilla/nunjucks/issues/1447).
+
 3.2.4 (Apr 13 2023)
 ------------------
 
