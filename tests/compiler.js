@@ -2321,5 +2321,36 @@
         'may the forth be with you\n');
       finish(done);
     });
+
+    it('should not indent the line after endfilter when trimBlocks is true', function(done) {
+      equal(
+        '{% filter indent(4, true) %}\nmyLine1\nmyLine2\n{% endfilter %}\nmyLine3',
+        null,
+        { trimBlocks: true },
+        '    myLine1\n    myLine2\nmyLine3');
+      equal(
+        '{% filter indent(4, true) %}\nmyLine1\nmyLine2\n{% endfilter %}\nmyLine3',
+        null,
+        { trimBlocks: false },
+        '    \n    myLine1\n    myLine2\n\nmyLine3');
+      equal(
+        '  {% filter indent(4, true) %}\nmyLine1\nmyLine2\n  {% endfilter %}\nmyLine3',
+        null,
+        { lstripBlocks: true, trimBlocks: true },
+        '    myLine1\n    myLine2\nmyLine3');
+      equal(
+        '{% if true %}\n' +
+        '{% filter indent(4, true) %}\nmyLine1\nmyLine2\n{% endfilter %}\n' +
+        '{% endif %}\nmyLine3',
+        null,
+        { trimBlocks: true },
+        '    myLine1\n    myLine2\nmyLine3');
+      equal(
+        '{% block content %}\nmyLine1\nmyLine2\n{% endblock %}\nmyLine3',
+        null,
+        { trimBlocks: true },
+        'myLine1\nmyLine2\nmyLine3');
+      finish(done);
+    });
   });
 }());

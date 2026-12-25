@@ -181,8 +181,12 @@ function indent(str, width, indentfirst) {
   const lines = str.split('\n');
   const sp = lib.repeat(' ', width);
 
+  const lastIndex = lines.length - 1;
   const res = lines.map((l, i) => {
-    return (i === 0 && !indentfirst) ? l : `${sp}${l}`;
+    if ((i === 0 && !indentfirst) || (i === lastIndex && l === '')) {
+      return l;
+    }
+    return `${sp}${l}`;
   }).join('\n');
 
   return r.copySafeness(str, res);
