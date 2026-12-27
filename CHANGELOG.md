@@ -4,6 +4,9 @@ Changelog
 Unreleased
 ----------
 
+* `installJinjaCompat` string slices now return a string (Jinja parity), not a
+  character array that rendered as comma-separated values.
+
 3.2.5 (Dec 27 2026)
 -------------------
 

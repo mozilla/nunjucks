@@ -122,5 +122,13 @@
         'bdf');
       finish(done);
     });
+
+    it('should return a string when slicing a string', function(done) {
+      equal('{{ "abcdef"[1:4] }}', {}, 'bcd');
+      equal('{{ "abcdef"[:3] }}', {}, 'abc');
+      equal('{{ "abcdef"[::2] }}', {}, 'ace');
+      equal('{{ "abcdef"[::-1] }}', {}, 'fedcba');
+      finish(done);
+    });
   });
 }());

@@ -174,6 +174,11 @@ function installCompat() {
       }
       results.push(runtime.memberLookup(obj, i));
     }
+    // Jinja returns a string when slicing a string; joining with commas
+    // made "{{ 'abcdef'[1:4] }}" render as "b,c,d" instead of "bcd".
+    if (typeof obj === 'string') {
+      return results.join('');
+    }
     return results;
   }
 
