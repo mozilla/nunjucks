@@ -1109,7 +1109,7 @@ class Compiler extends Obj {
         }
         this.compile(child, frame);
         if (this.throwOnUndefined) {
-          this._emit(`,${node.lineno},${node.colno})`);
+          this._emit(`,${node.lineno},${node.colno},${this._templateName()})`);
         }
         this._emit(', env.opts.autoescape);\n');
       }

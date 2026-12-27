@@ -100,6 +100,12 @@ function TemplateError(message, lineno, colno) {
   err.firstUpdate = true;
 
   err.Update = function Update(path) {
+    // The error was raised in another template (e.g. in an imported macro):
+    // show the line and column next to that template's path first.
+    if (this.firstUpdate && this.path && this.path !== path) {
+      this.Update(this.path);
+    }
+
     let msg = '(' + (path || 'unknown path') + ')';
 
     // only show lineno + colno next to path of template
