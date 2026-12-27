@@ -1,6 +1,11 @@
 Changelog
 =========
 
+Unreleased
+----------
+
+* Make the `striptags` and `trim` filters run in linear time.
+
 3.2.4 (Apr 13 2023)
 ------------------
 
