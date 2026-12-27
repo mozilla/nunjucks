@@ -7,6 +7,14 @@ Unreleased
 * `installJinjaCompat` string slices now return a string (Jinja parity), not a
   character array that rendered as comma-separated values.
 
+3.2.5 (Dec 27 2026)
+-------------------
+
+* Make the `striptags` and `trim` filters run in linear time. Fixes a denial of
+  service vulnerability,
+  [GHSA-gqg2-3498-j733](https://github.com/mozilla/nunjucks/security/advisories/GHSA-gqg2-3498-j733).
+  Thanks [salemalem](https://github.com/salemalem)!
+
 3.2.4 (Apr 13 2023)
 ------------------
 

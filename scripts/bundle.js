@@ -31,11 +31,15 @@ function runWebpack(opts) {
         devtool: 'source-map',
         mode: TEST_ENV ? 'none' : 'production',
         target: ['web', 'es5'],
+        // only the .min.js bundles are minified, by TerserPlugin below
+        optimization: {minimize: false},
         output: {
           path: destDir,
           filename: filename,
           library: 'nunjucks',
           libraryTarget: 'umd',
+          // keep the bundles loadable in Node, where `self` may be undefined
+          globalObject: 'typeof self !== "undefined" ? self : this',
           devtoolModuleFilenameTemplate: function(info) {
             return path.relative(destDir, info.absoluteResourcePath);
           }
@@ -82,6 +86,7 @@ function runWebpack(opts) {
       if (opts.min) {
         config.plugins.push(
           new TerserPlugin({
+            extractComments: false,
             terserOptions: {
               mangle: {
                 properties: {
