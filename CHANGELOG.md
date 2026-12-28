@@ -1,8 +1,8 @@
 Changelog
 =========
 
-3.2.5 (unreleased)
-------------------
+Unreleased
+----------
 
 * Fix chained comparisons so `a < b < c` follows Jinja (`a < b and b < c`,
   each middle value evaluated once, later operands skipped when an earlier
@@ -12,6 +12,14 @@ Changelog
   filter on the right of a comparison, including a single `{{ 1 < x | f }}`,
   which threw `cb is not a function`. Fixes
   [#1557](https://github.com/mozilla/nunjucks/issues/1557).
+
+3.2.5 (Dec 27 2026)
+-------------------
+
+* Make the `striptags` and `trim` filters run in linear time. Fixes a denial of
+  service vulnerability,
+  [GHSA-gqg2-3498-j733](https://github.com/mozilla/nunjucks/security/advisories/GHSA-gqg2-3498-j733).
+  Thanks [salemalem](https://github.com/salemalem)!
 
 3.2.4 (Apr 13 2023)
 ------------------
