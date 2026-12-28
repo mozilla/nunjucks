@@ -4,6 +4,9 @@ Changelog
 Unreleased
 ----------
 
+* Fix `super()` in nested blocks so it renders the matching parent block.
+  [#928](https://github.com/mozilla/nunjucks/issues/928)
+
 3.2.5 (Dec 27 2026)
 -------------------
 

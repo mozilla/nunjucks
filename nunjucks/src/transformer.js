@@ -132,7 +132,8 @@ function liftFilters(ast, asyncFilters) {
 }
 
 function liftSuper(ast) {
-  return walk(ast, (blockNode) => {
+  // Resolve nested blocks before the enclosing block walks its body for super().
+  return depthWalk(ast, (blockNode) => {
     if (!(blockNode instanceof nodes.Block)) {
       return;
     }
