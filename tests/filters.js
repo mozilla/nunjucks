@@ -7,6 +7,7 @@
   var r;
   var render;
   var equal;
+  var Environment;
   var finish;
 
   if (typeof require !== 'undefined') {
@@ -14,11 +15,13 @@
     util = require('./util');
     lib = require('../nunjucks/src/lib');
     r = require('../nunjucks/src/runtime');
+    Environment = require('../nunjucks/src/environment').Environment;
   } else {
     expect = window.expect;
     util = window.util;
     lib = nunjucks.lib;
     r = nunjucks.runtime;
+    Environment = nunjucks.Environment;
   }
 
   render = util.render;
@@ -885,7 +888,28 @@
             ' HEADER \n\n<ul>\n  <li>option  1</li>\n<li>option  2</li>\n</ul>'
         },
         'row1\nrow2\nrow3\n\nHEADER\n\noption 1\noption 2');
+      equal('{{ html | striptags | safe }}', {html: 'a <b <c>d'}, 'a d');
+      equal('{{ html | striptags | safe }}', {html: 'a <b c'}, 'a <b c');
+      equal('{{ html | striptags | safe }}', {html: 'a <!-- <b>c'}, 'a <!-- c');
+      equal('{{ html | striptags | safe }}', {html: '1 < 2 <b>and</b> 3 > 2'}, '1 < 2 and 3 > 2');
       finish(done);
+    });
+
+    it('striptags should take linear time', function() {
+      var n = 200000;
+      var filter = new Environment().getFilter('striptags');
+      [
+        '<a'.repeat(n),
+        '<!--'.repeat(n),
+        'a' + ' '.repeat(n) + 'b',
+        'a' + '<a'.repeat(n) + ' '.repeat(n) + 'b'
+      ].forEach(function(input) {
+        [false, true].forEach(function(preserveLinebreaks) {
+          var start = Date.now();
+          filter(input, preserveLinebreaks);
+          expect(Date.now() - start).to.be.below(1000);
+        });
+      });
     });
 
     it('title', function(done) {

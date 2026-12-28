@@ -486,15 +486,39 @@ function string(obj) {
 
 exports.string = string;
 
+// Removes everything matching /<\/?([a-z][a-z0-9]*)\b[^>]*>|<!--[\s\S]*?-->/gi.
+// That regex rescans the rest of the input for every unclosed tag, so look for
+// the closing delimiter with indexOf and remember when there is none left.
+function removeTags(str) {
+  const opening = /<(?:\/?[a-z][a-z0-9]*\b|!--)/gi;
+  const exhausted = {};
+  let res = '';
+  let pos = 0;
+  let match;
+  while ((match = opening.exec(str))) {
+    const closing = match[0] === '<!--' ? '-->' : '>';
+    if (!exhausted[closing]) {
+      const end = str.indexOf(closing, opening.lastIndex);
+      if (end === -1) {
+        exhausted[closing] = true;
+      } else {
+        res += str.slice(pos, match.index);
+        pos = end + closing.length;
+        opening.lastIndex = pos;
+      }
+    }
+  }
+  return res + str.slice(pos);
+}
+
 function striptags(input, preserveLinebreaks) {
   input = normalize(input, '');
-  let tags = /<\/?([a-z][a-z0-9]*)\b[^>]*>|<!--[\s\S]*?-->/gi;
-  let trimmedInput = trim(input.replace(tags, ''));
+  let trimmedInput = trim(removeTags(input));
   let res = '';
   if (preserveLinebreaks) {
     res = trimmedInput
-      .replace(/^ +| +$/gm, '') // remove leading and trailing spaces
       .replace(/ +/g, ' ') // squash adjacent spaces
+      .replace(/^ | $/gm, '') // remove leading and trailing spaces
       .replace(/(\r\n)/g, '\n') // normalize linebreaks (CRLF -> LF)
       .replace(/\n\n\n+/g, '\n\n'); // squash abnormal adjacent linebreaks
   } else {
@@ -514,7 +538,7 @@ function title(str) {
 exports.title = title;
 
 function trim(str) {
-  return r.copySafeness(str, str.replace(/^\s*|\s*$/g, ''));
+  return r.copySafeness(str, str.trim());
 }
 
 exports.trim = trim;
