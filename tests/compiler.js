@@ -1315,6 +1315,18 @@
       finish(done);
     });
 
+    it('should resolve super() in the innermost block', function(done) {
+      // base-inherit overrides block1, but block2 comes from base.
+      equal(
+        '{% extends "base-inherit.njk" %}' +
+        '{% block block1 %}{{ super() }}(' +
+        '{% block block2 %}{{ super() }}{% endblock %}' +
+        '){% endblock %}',
+        'Foo*Bar*(Baz)BazFizzle');
+
+      finish(done);
+    });
+
     it('should let super() see global vars from child template', function(done) {
       equal(
         '{% extends "base-show.njk" %}{% set var = "child" %}' +

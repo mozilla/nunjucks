@@ -174,6 +174,9 @@ This is more content
 Right side!
 ```
 
+Inside a nested block, `super()` renders the parent implementation of
+that block, even if the enclosing block also calls `super()`.
+
 ## Tags
 
 Tags are special blocks that perform operations on sections of the template.
