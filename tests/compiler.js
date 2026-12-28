@@ -3,6 +3,7 @@
 
   var expect;
   var util;
+  var compiler;
   var Template;
   var Loader;
   var Environment;
@@ -15,12 +16,14 @@
   if (typeof require !== 'undefined') {
     expect = require('expect.js');
     util = require('./util');
+    compiler = require('../nunjucks/src/compiler');
     Template = require('../nunjucks/src/environment').Template;
     Environment = require('../nunjucks/src/environment').Environment;
     fs = require('fs');
   } else {
     expect = window.expect;
     util = window.util;
+    compiler = window.nunjucksFull.compiler;
     Template = nunjucks.Template;
     Environment = nunjucks.Environment;
   }
@@ -730,6 +733,285 @@
           bar: 15
         },
         'yes');
+    });
+
+    // Jinja evaluates `a < b < c` as `a < b and b < c` (see jinja
+    // test_compare_compound). JavaScript evaluates the same tokens as
+    // `(a < b) < c`.
+    it('should compile chained comparisons with Jinja semantics', function() {
+      var i;
+      var outside = [-1, 0, 10, 20];
+      var calls;
+      var bCalls;
+      var cCalls;
+      var dCalls;
+
+      for (i = 0; i < outside.length; i++) {
+        equal('{% if 0 < n < 10 %}in{% else %}out{% endif %}',
+          { n: outside[i] },
+          'out');
+      }
+      equal('{% if 0 < n < 10 %}in{% else %}out{% endif %}',
+        { n: 5 },
+        'in');
+
+      equal('{{ 4 < 2 < 3 }}', 'false');
+      equal('{{ 3 > 2 > 1 }}', 'true');
+      equal('{{ 1 < 2 <= 2 < 3 }}', 'true');
+      equal('{{ 1 == 1 != 2 }}', 'true');
+      equal('{{ 2 == 2 == 2 }}', 'true');
+      equal('{{ 2 === 2 !== "2" }}', 'true');
+      equal('{{ 2 == "2" === 2 }}', 'false');
+      equal('{{ false == false == false }}', 'true');
+      equal('{{ (2 == 2) == 2 }}', 'false');
+
+      // jinja test_compare_compound (a=4, b=2, c=3)
+      equal('{{ 4 > 2 > 3 }}', 'false');
+      equal('{{ 4 > 2 < 3 }}', 'true');
+      equal('{{ a < b < c }}', { a: 4, b: 2, c: 3 }, 'false');
+      equal('{{ a > b > c }}', { a: 4, b: 2, c: 3 }, 'false');
+      equal('{{ a > b < c }}', { a: 4, b: 2, c: 3 }, 'true');
+
+      calls = 0;
+      equal('{{ 0 < f() < 10 }}', {
+        f: function() {
+          calls++;
+          return 5;
+        }
+      }, 'true');
+      expect(calls).to.be(1);
+
+      calls = 0;
+      equal('{{ 0 < f() < 10 }}', {
+        f: function() {
+          calls++;
+          return 20;
+        }
+      }, 'false');
+      expect(calls).to.be(1);
+
+      calls = 0;
+      equal('{{ 5 < 1 < g() }}', {
+        g: function() {
+          calls++;
+          return 0;
+        }
+      }, 'false');
+      expect(calls).to.be(0);
+
+      bCalls = 0;
+      cCalls = 0;
+      dCalls = 0;
+      equal('{{ 1 < b() < c() < d() }}', {
+        b: function() {
+          bCalls++;
+          return 2;
+        },
+        c: function() {
+          cCalls++;
+          return 0;
+        },
+        d: function() {
+          dCalls++;
+          return 9;
+        }
+      }, 'false');
+      expect(bCalls).to.be(1);
+      expect(cCalls).to.be(1);
+      expect(dCalls).to.be(0);
+
+      equal('{% set ok = 0 < n < 10 %}{{ ok }}', { n: 5 }, 'true');
+      equal('{% set ok = 0 < n < 10 %}{{ ok }}', { n: 20 }, 'false');
+      equal('{% for n in nums %}{% if 0 < n < 10 %}{{ n }}{% endif %}{% endfor %}',
+        { nums: [-1, 0, 5, 10, 20] },
+        '5');
+      equal('{% for n in (items if 0 < flag < 2 else empty) %}{{ n }}{% endfor %}',
+        { items: ['a'], empty: ['z'], flag: 5 },
+        'z');
+      equal('{% if 0 < n < 10 %}lo{% elif 10 <= n < 20 %}mid{% else %}hi{% endif %}',
+        { n: 15 },
+        'mid');
+
+      equal('{{ not 1 < 2 < 3 }}', 'false');
+      equal('{{ not 4 < 2 < 3 }}', 'true');
+      equal('{{ 3 > 2 > 1 and 1 < 2 < 3 }}', 'true');
+      equal('{{ 4 < 2 < 3 or 3 > 2 > 1 }}', 'true');
+      equal('{{ "in" if 0 < n < 10 else "out" }}', { n: 20 }, 'out');
+      equal('{{ (0 < n < 10) + 0 }}', { n: 20 }, '0');
+      equal('{{ "a" < "b" < "c" }}', 'true');
+    });
+
+    it('should leave single comparisons and in/is operators unchanged', function() {
+      var code = compiler.compile('{{ a < b }}');
+
+      expect(code).to.contain(
+        'runtime.contextOrFrameLookup(context, frame, "a") < ' +
+        'runtime.contextOrFrameLookup(context, frame, "b")'
+      );
+      expect(/\(function\s*\(/.test(code)).to.be(false);
+      expect(compiler.compile('{{ 1 < (a < b) < 3 }}', ['unused'])).to.be(
+        compiler.compile('{{ 1 < (a < b) < 3 }}')
+      );
+
+      equal('{% if 3 < 4 %}yes{% else %}no{% endif %}', 'yes');
+      equal('{% if 3 > 4 %}yes{% else %}no{% endif %}', 'no');
+      equal('{{ 1 == 2 }}', 'false');
+      equal('{{ 2 === 2 }}', 'true');
+      equal('{{ 2 !== 3 }}', 'true');
+      equal('{% if "a" in ["a", "b"] %}yes{% endif %}', 'yes');
+      equal('{% if "a" not in ["b"] %}yes{% endif %}', 'yes');
+      equal('{% if 1 not in [1, 2] %}yes{% else %}no{% endif %}', 'no');
+      equal('{{ "yes" if 1 is odd else "no" }}', 'yes');
+      equal('{{ "yes" if 2 is even else "no" }}', 'yes');
+      equal('{% if 4 is even and 1 is odd %}yes{% endif %}', 'yes');
+    });
+
+    it('should compile chained comparisons around async filters', function(done) {
+      var opts = {
+        asyncFilters: {
+          ident: function(val, cb) {
+            cb(null, val);
+          }
+        }
+      };
+
+      render('{{ 0 < (n | ident) < 10 }}', { n: 5 }, opts, function(err, res) {
+        expect(res).to.be('true');
+      });
+      render('{{ 0 < (n | ident) < 10 }}', { n: 20 }, opts, function(err, res) {
+        expect(res).to.be('false');
+      });
+      render('{% if 0 < (n | ident) < 10 %}in{% else %}out{% endif %}',
+        { n: 20 }, opts, function(err, res) {
+          expect(res).to.be('out');
+        });
+      render('{% set ok = 0 < (n | ident) < 10 %}{{ ok }}',
+        { n: 5 }, opts, function(err, res) {
+          expect(res).to.be('true');
+        });
+
+      finish(done);
+    });
+
+    it('should compile an async filter on the right of a single comparison', function(done) {
+      var opts = {
+        asyncFilters: {
+          ident: function(val, cb) {
+            cb(null, val);
+          }
+        }
+      };
+
+      render('{{ 1 < (n | ident) }}', { n: 5 }, opts, function(err, res) {
+        expect(res).to.be('true');
+      });
+      render('{{ 1 < (n | ident) }}', { n: 0 }, opts, function(err, res) {
+        expect(res).to.be('false');
+      });
+
+      finish(done);
+    });
+
+    it('should compile an async filter in the last operand of a chained comparison', function(done) {
+      var opts = {
+        asyncFilters: {
+          ident: function(val, cb) {
+            cb(null, val);
+          }
+        }
+      };
+
+      render('{{ 0 < n < (m | ident) }}', { n: 5, m: 10 }, opts, function(err, res) {
+        expect(res).to.be('true');
+      });
+      render('{{ 0 < n < (m | ident) }}', { n: 5, m: 3 }, opts, function(err, res) {
+        expect(res).to.be('false');
+      });
+      render('{{ 0 < n < (m | ident) }}', { n: 20, m: 10 }, opts, function(err, res) {
+        expect(res).to.be('false');
+      });
+
+      finish(done);
+    });
+
+    it('should evaluate async operands in order and stop at the first failed comparison', function(done) {
+      var calls = [];
+      var ctx = {
+        read: function(n) {
+          calls.push('read ' + n);
+          return n;
+        }
+      };
+      var opts = {
+        asyncFilters: {
+          delay: function(n, cb) {
+            calls.push('delay ' + n);
+            setTimeout(function() { cb(null, n); }, 0);
+          }
+        }
+      };
+
+      render('{{ read(1) < (read(2) | delay) < read(0) < (read(3) | delay) }}',
+        ctx, opts, function(err, res) {
+          expect(res).to.be('false');
+          expect(calls).to.eql(['read 1', 'read 2', 'delay 2', 'read 0']);
+        });
+      finish(done);
+    });
+
+    it('should only run reached async filters in a loop and propagate their errors', function(done) {
+      var opts = {
+        noThrow: true,
+        asyncFilters: {
+          positive: function(n, cb) {
+            setTimeout(function() {
+              if (n < 0) {
+                cb(new Error('negative operand'));
+              } else {
+                cb(null, n);
+              }
+            }, 0);
+          }
+        }
+      };
+
+      render('{% for n in [-1, 2, 5] %}{% if 0 < n < (n | positive | positive) + 1 %}' +
+        '{{ n }}{% endif %}{% endfor %}!', {}, opts, function(err, res) {
+        expect(err).to.be(null);
+        expect(res).to.be('25!');
+      });
+      render('{{ 0 < 1 < (-1 | positive) }}', {}, opts, function(err) {
+        expect(err.message).to.contain('negative operand');
+      });
+      render('{{ (0 | positive) < (1 | positive) < fail() }}', {
+        fail: function() { throw new Error('last operand'); }
+      }, opts, function(err) {
+        expect(err.message).to.contain('last operand');
+      });
+      finish(done);
+    });
+
+    it('should leave async comparisons in the selected branch of an expression', function(done) {
+      var calls = [];
+      var opts = {
+        asyncFilters: {
+          delay: function(n, cb) {
+            calls.push(n);
+            setTimeout(function() { cb(null, n); }, 0);
+          }
+        }
+      };
+
+      render('{{ 0 and 0 < (1 | delay) < 3 }}:{{ "ok" or 0 < (2 | delay) < 3 }}:' +
+        '{{ 0 < (3 | delay) < 5 if false else 0 < (4 | delay) < 5 }}:' +
+        '{{ true and 0 < (5 | delay) < 6 }}:{{ false or 0 < (6 | delay) < 6 }}:' +
+        '{{ 0 < (7 | delay) < 8 if false }}:{{ "yes" if 0 < (8 | delay) < 9 }}:' +
+        '{{ (0 < (9 | delay) < 10) and "ok" }}',
+        {}, opts, function(err, res) {
+          expect(res).to.be('0:ok:true:true:false::yes:ok');
+          expect(calls).to.eql([4, 5, 6, 8, 9]);
+        });
+      finish(done);
     });
 
     it('should compile python-style ternary operators', function() {

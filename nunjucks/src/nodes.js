@@ -133,6 +133,7 @@ const Neg = UnaryOp.extend('Neg');
 const Pos = UnaryOp.extend('Pos');
 const Compare = Node.extend('Compare', { fields: ['expr', 'ops'] });
 const CompareOperand = Node.extend('CompareOperand', { fields: ['expr', 'type'] });
+const AsyncExpression = Node.extend('AsyncExpression', { fields: ['expr', 'symbol'] });
 const CallExtension = Node.extend('CallExtension', {
   init(ext, prop, args, contentArgs) {
     this.parent();
@@ -262,6 +263,7 @@ module.exports = {
   Pos: Pos,
   Compare: Compare,
   CompareOperand: CompareOperand,
+  AsyncExpression: AsyncExpression,
 
   CallExtension: CallExtension,
   CallExtensionAsync: CallExtensionAsync,
