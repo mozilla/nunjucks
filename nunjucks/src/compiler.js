@@ -90,8 +90,8 @@ class Compiler extends Obj {
     this.buffer = null;
   }
 
-  _addScopeLevel() {
-    this._scopeClosers += '})';
+  _addScopeLevel(closer = '})') {
+    this._scopeClosers = closer + this._scopeClosers;
   }
 
   _closeScopeLevels() {
@@ -440,7 +440,7 @@ class Compiler extends Obj {
   }
 
   compileCompare(node, frame) {
-    // A single comparison stays a plain JS operator expression (`a < b`, `a == b`, ...).
+    // Keep single comparisons as plain JavaScript expressions.
     if (node.ops.length === 1) {
       this.compile(node.expr, frame);
       this._emit(` ${compareOps[node.ops[0].type]} `);
@@ -448,30 +448,87 @@ class Compiler extends Obj {
       return;
     }
 
-    // Jinja: `a op1 b op2 c` is `a op1 b and b op2 c` (middles once; later operands skipped after a false result).
+    this._emit('(function() {');
+    this._compileCompareOps(node, frame, false);
+    this._emit('})()');
+  }
+
+  compileAsyncExpression(node, frame) {
+    const id = this._tmpid();
+    this._emit('(function(cb) {');
+    this._withScopedSyntax(() => {
+      const expr = node.expr;
+      if (expr instanceof nodes.Compare) {
+        this._compileCompareOps(expr, frame.push(), true);
+        return;
+      }
+
+      const test = this._tmpid();
+      const branch = (value) => this._withScopedSyntax(() => {
+        const scope = frame.push();
+        const result = value && this._compileLifted(value, scope);
+        this._emit('return cb(null, ');
+        if (result) {
+          this.compile(result, scope);
+        } else {
+          this._emit(test);
+        }
+        this._emit(');');
+      });
+      this._emit(`var ${test}=(`);
+      this.compile(expr.cond, frame);
+      this._emit(`);if(${test}){`);
+      branch(expr.body);
+      this._emit('}else{');
+      branch(expr.else_);
+      this._emit('}');
+    });
+    this._emit('})(' + this._makeCallback(id));
+    this._addScopeLevel();
+    frame.set(node.symbol.value, id);
+  }
+
+  // _liftFilters puts the async steps before the value in a plain NodeList.
+  _compileLifted(node, frame) {
+    if (node.typename !== 'NodeList') {
+      return node;
+    }
+    const steps = node.children;
+    steps.slice(0, -1).forEach(step => {
+      this.compile(step, frame);
+      // A delayed callback resumes outside the render function's try block.
+      this._emit('try {');
+      this._addScopeLevel('} catch (e) { cb(runtime.handleError(e, lineno, colno)); }');
+    });
+    return steps[steps.length - 1];
+  }
+
+  _compileCompareOps(node, frame, async) {
+    // Compare adjacent values, carrying each middle value to the next pair.
     const left = this._tmpid();
     const right = this._tmpid();
+    const result = value => (async ? `cb(null, ${value})` : value);
 
-    this._emit('((function(){');
+    const first = this._compileLifted(node.expr, frame);
     this._emit(`var ${left}=(`);
-    this.compile(node.expr, frame);
+    this.compile(first, frame);
     this._emit(`);var ${right};`);
 
     node.ops.forEach((op, i) => {
+      // Start filters only after the preceding comparison succeeded.
+      op = this._compileLifted(op, frame);
       this._emit(`${right}=(`);
       this.compile(op.expr, frame);
       this._emit(');');
 
       const cmp = `${left} ${compareOps[op.type]} ${right}`;
       if (i < node.ops.length - 1) {
-        this._emit(`if(!(${cmp})){return false;}`);
+        this._emit(`if(!(${cmp})){return ${result('false')};}`);
         this._emit(`${left}=${right};`);
       } else {
-        this._emit(`return ${cmp};`);
+        this._emit(`return ${result(cmp)};`);
       }
     });
-
-    this._emit('})())');
   }
 
   compileLookupVal(node, frame) {
@@ -529,15 +586,15 @@ class Compiler extends Obj {
 
   compileFilterAsync(node, frame) {
     var name = node.name;
-    var symbol = node.symbol.value;
+    var id = this._tmpid();
 
     this.assertType(name, nodes.Symbol);
 
-    frame.set(symbol, symbol);
+    frame.set(node.symbol.value, id);
 
     this._emit('env.getFilter("' + name.value + '").call(context, ');
     this._compileAggregate(node.args, frame);
-    this._emitLine(', ' + this._makeCallback(symbol));
+    this._emitLine(', ' + this._makeCallback(id));
 
     this._addScopeLevel();
   }

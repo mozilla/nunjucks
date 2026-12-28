@@ -34,7 +34,8 @@ function walk(ast, func, depthFirst) {
   if (!depthFirst) {
     const astT = func(ast);
 
-    if (astT && astT !== ast) {
+    // Returning a node means the visitor has handled its children.
+    if (astT) {
       return astT;
     }
   }
@@ -80,25 +81,77 @@ function depthWalk(ast, func) {
 function _liftFilters(node, asyncFilters, prop) {
   var children = [];
 
-  var walked = depthWalk(prop ? node[prop] : node, (descNode) => {
-    let symbol;
-    if (descNode instanceof nodes.Block) {
-      return descNode;
-    } else if ((descNode instanceof nodes.Filter &&
+  // A template identifier cannot contain '!'. Keep the compiler's frame
+  // keys distinct from user variables such as hole_0.
+  function temporary(lineno, colno) {
+    return new nodes.Symbol(lineno, colno, '!' + gensym());
+  }
+
+  function liftExpression(expr) {
+    const {lineno, colno} = expr;
+    const symbol = temporary(lineno, colno);
+    children.push(new nodes.AsyncExpression(lineno, colno, expr, symbol));
+    return symbol;
+  }
+
+  function lift(descNode) {
+    const {lineno, colno} = descNode;
+    if (descNode instanceof nodes.Compare && asyncFilters.length) {
+      // Keep each operand's filters with it. An earlier comparison may
+      // skip that operand altogether.
+      const expr = _liftFilters(descNode.expr, asyncFilters);
+      const ops = mapCOW(descNode.ops, op => _liftFilters(op, asyncFilters));
+      if (ops === descNode.ops && expr === descNode.expr) {
+        return descNode;
+      }
+      return liftExpression(new nodes.Compare(lineno, colno, expr, ops));
+    }
+
+    // Hoisting an entire comparison past a short-circuiting operator would
+    // evaluate even its synchronous operands on an unselected branch.
+    if (asyncFilters.length && (descNode instanceof nodes.And ||
+      descNode instanceof nodes.Or || descNode instanceof nodes.InlineIf) &&
+      descNode.findAll(nodes.Compare).length) {
+      return liftConditional(descNode);
+    }
+
+    if ((descNode instanceof nodes.Filter &&
       lib.indexOf(asyncFilters, descNode.name.value) !== -1) ||
       descNode instanceof nodes.CallExtensionAsync) {
-      symbol = new nodes.Symbol(descNode.lineno,
-        descNode.colno,
-        gensym());
-
-      children.push(new nodes.FilterAsync(descNode.lineno,
-        descNode.colno,
-        descNode.name,
-        descNode.args,
-        symbol));
+      // Arguments can themselves contain async filters.
+      const args = walk(descNode.args, lift);
+      const symbol = temporary(lineno, colno);
+      children.push(new nodes.FilterAsync(lineno, colno, descNode.name, args, symbol));
+      return symbol;
     }
-    return symbol;
-  });
+    return undefined;
+  }
+
+  function liftConditional(expr) {
+    const {lineno, colno} = expr;
+    if (expr instanceof nodes.InlineIf) {
+      const cond = walk(expr.cond, lift);
+      const body = _liftFilters(expr.body, asyncFilters);
+      const other = expr.else_ && _liftFilters(expr.else_, asyncFilters);
+      if (body === expr.body && other === expr.else_) {
+        return cond === expr.cond ? expr : new nodes.InlineIf(lineno, colno, cond, body, other);
+      }
+      const fallback = other || new nodes.Literal(lineno, colno, '');
+      return liftExpression(new nodes.InlineIf(lineno, colno, cond, body, fallback));
+    }
+
+    const left = walk(expr.left, lift);
+    const right = _liftFilters(expr.right, asyncFilters);
+    if (right === expr.right) {
+      return left === expr.left ? expr : new nodes[expr.typename](lineno, colno, left, right);
+    }
+    // For and/or a missing branch returns the left operand's original value.
+    const and = expr instanceof nodes.And;
+    const choice = new nodes.InlineIf(lineno, colno, left, and ? right : null, and ? null : right);
+    return liftExpression(choice);
+  }
+
+  const walked = walk(prop ? node[prop] : node, lift);
 
   if (prop) {
     node[prop] = walked;

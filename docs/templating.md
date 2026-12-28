@@ -782,7 +782,15 @@ Examples:
 {% if i == 0 %}...{% endif %}
 ```
 
-Chained comparisons follow Jinja: `0 < n < 10` means `0 < n and n < 10` (each middle value is evaluated once). Chains using `==`, `!=`, `===`, and `!==` also changed meaning: `2 == 2 == 2` was `false` and is now `true`.
+Chained comparisons follow Jinja's rule of comparing adjacent values from
+left to right. For example, `0 < getCount() < 10` calls `getCount()` once
+and checks that its result is greater than zero and less than ten. After a
+comparison fails, Nunjucks skips the remaining operands, including filters.
+
+The same rule applies to `==`, `!=`, `===`, and `!==`. For example,
+`2 == 2 == 2` now returns `true`. To compare the first result with the
+last value as in earlier releases, use parentheses. The expression
+`(2 == 2) == 2` returns `false`.
 
 ### Logic
 

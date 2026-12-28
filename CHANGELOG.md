@@ -4,13 +4,12 @@ Changelog
 Unreleased
 ----------
 
-* Fix chained comparisons so `a < b < c` follows Jinja (`a < b and b < c`,
-  each middle value evaluated once, later operands skipped when an earlier
-  comparison is false) instead of JavaScript's `(a < b) < c`. Chains using
-  `==`, `!=`, `===`, and `!==` changed meaning too: `2 == 2 == 2` was
-  `false` and is now `true`. Walking comparison operands also fixes an async
-  filter on the right of a comparison, including a single `{{ 1 < x | f }}`,
-  which threw `cb is not a function`. Fixes
+* Fix chained comparisons to follow Jinja. In `a < b < c`, Nunjucks now
+  evaluates `b` once and skips `c` if `a < b` is false. This also affects
+  `==`, `!=`, `===`, and `!==`. For example, `2 == 2 == 2` now returns
+  `true`. Use `(2 == 2) == 2` for the previous result. Async filters now
+  work on the right of a comparison, including a single `{{ 1 < x | f }}`
+  that previously threw `cb is not a function`. Fixes
   [#1557](https://github.com/mozilla/nunjucks/issues/1557).
 
 3.2.5 (Dec 27 2026)

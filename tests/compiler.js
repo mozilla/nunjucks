@@ -3,6 +3,7 @@
 
   var expect;
   var util;
+  var compiler;
   var Template;
   var Loader;
   var Environment;
@@ -15,12 +16,14 @@
   if (typeof require !== 'undefined') {
     expect = require('expect.js');
     util = require('./util');
+    compiler = require('../nunjucks/src/compiler');
     Template = require('../nunjucks/src/environment').Template;
     Environment = require('../nunjucks/src/environment').Environment;
     fs = require('fs');
   } else {
     expect = window.expect;
     util = window.util;
+    compiler = window.nunjucksFull.compiler;
     Template = nunjucks.Template;
     Environment = nunjucks.Environment;
   }
@@ -757,6 +760,10 @@
       equal('{{ 1 < 2 <= 2 < 3 }}', 'true');
       equal('{{ 1 == 1 != 2 }}', 'true');
       equal('{{ 2 == 2 == 2 }}', 'true');
+      equal('{{ 2 === 2 !== "2" }}', 'true');
+      equal('{{ 2 == "2" === 2 }}', 'false');
+      equal('{{ false == false == false }}', 'true');
+      equal('{{ (2 == 2) == 2 }}', 'false');
 
       // jinja test_compare_compound (a=4, b=2, c=3)
       equal('{{ 4 > 2 > 3 }}', 'false');
@@ -835,14 +842,16 @@
     });
 
     it('should leave single comparisons and in/is operators unchanged', function() {
-      var compiler = require('../nunjucks/src/compiler');
       var code = compiler.compile('{{ a < b }}');
 
       expect(code).to.contain(
         'runtime.contextOrFrameLookup(context, frame, "a") < ' +
         'runtime.contextOrFrameLookup(context, frame, "b")'
       );
-      expect(code.indexOf('(function(){')).to.be(-1);
+      expect(/\(function\s*\(/.test(code)).to.be(false);
+      expect(compiler.compile('{{ 1 < (a < b) < 3 }}', ['unused'])).to.be(
+        compiler.compile('{{ 1 < (a < b) < 3 }}')
+      );
 
       equal('{% if 3 < 4 %}yes{% else %}no{% endif %}', 'yes');
       equal('{% if 3 > 4 %}yes{% else %}no{% endif %}', 'no');
@@ -922,6 +931,86 @@
         expect(res).to.be('false');
       });
 
+      finish(done);
+    });
+
+    it('should evaluate async operands in order and stop at the first failed comparison', function(done) {
+      var calls = [];
+      var ctx = {
+        read: function(n) {
+          calls.push('read ' + n);
+          return n;
+        }
+      };
+      var opts = {
+        asyncFilters: {
+          delay: function(n, cb) {
+            calls.push('delay ' + n);
+            setTimeout(function() { cb(null, n); }, 0);
+          }
+        }
+      };
+
+      render('{{ read(1) < (read(2) | delay) < read(0) < (read(3) | delay) }}',
+        ctx, opts, function(err, res) {
+          expect(res).to.be('false');
+          expect(calls).to.eql(['read 1', 'read 2', 'delay 2', 'read 0']);
+        });
+      finish(done);
+    });
+
+    it('should only run reached async filters in a loop and propagate their errors', function(done) {
+      var opts = {
+        noThrow: true,
+        asyncFilters: {
+          positive: function(n, cb) {
+            setTimeout(function() {
+              if (n < 0) {
+                cb(new Error('negative operand'));
+              } else {
+                cb(null, n);
+              }
+            }, 0);
+          }
+        }
+      };
+
+      render('{% for n in [-1, 2, 5] %}{% if 0 < n < (n | positive | positive) + 1 %}' +
+        '{{ n }}{% endif %}{% endfor %}!', {}, opts, function(err, res) {
+        expect(err).to.be(null);
+        expect(res).to.be('25!');
+      });
+      render('{{ 0 < 1 < (-1 | positive) }}', {}, opts, function(err) {
+        expect(err.message).to.contain('negative operand');
+      });
+      render('{{ (0 | positive) < (1 | positive) < fail() }}', {
+        fail: function() { throw new Error('last operand'); }
+      }, opts, function(err) {
+        expect(err.message).to.contain('last operand');
+      });
+      finish(done);
+    });
+
+    it('should leave async comparisons in the selected branch of an expression', function(done) {
+      var calls = [];
+      var opts = {
+        asyncFilters: {
+          delay: function(n, cb) {
+            calls.push(n);
+            setTimeout(function() { cb(null, n); }, 0);
+          }
+        }
+      };
+
+      render('{{ 0 and 0 < (1 | delay) < 3 }}:{{ "ok" or 0 < (2 | delay) < 3 }}:' +
+        '{{ 0 < (3 | delay) < 5 if false else 0 < (4 | delay) < 5 }}:' +
+        '{{ true and 0 < (5 | delay) < 6 }}:{{ false or 0 < (6 | delay) < 6 }}:' +
+        '{{ 0 < (7 | delay) < 8 if false }}:{{ "yes" if 0 < (8 | delay) < 9 }}:' +
+        '{{ (0 < (9 | delay) < 10) and "ok" }}',
+        {}, opts, function(err, res) {
+          expect(res).to.be('0:ok:true:true:false::yes:ok');
+          expect(calls).to.eql([4, 5, 6, 8, 9]);
+        });
       finish(done);
     });
 
