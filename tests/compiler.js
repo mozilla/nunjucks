@@ -1376,6 +1376,90 @@
       finish(done);
     });
 
+    it('should include templates inside switch statements', function(done) {
+      var tmpl = '{% for item in items %}[{% switch item %}' +
+        '{% case 1 %}{% include "item.njk" %}!' +
+        '{% case 2 %}{% case 3 %}two or three {% include "include.njk" %}' +
+        '{% default %}other {% include "include.njk" %}' +
+        '{% endswitch %}]{% endfor %} end';
+
+      equal(tmpl, {
+        items: [1, 2, 3, 4],
+        name: 'james'
+      }, '[showing 1!]' +
+        '[two or three FooInclude james]' +
+        '[two or three FooInclude james]' +
+        '[other FooInclude james] end');
+      finish(done);
+    });
+
+    it('should wait for an async loader inside switch statements', function(done) {
+      var loader;
+      var tests;
+
+      if (!fs) {
+        this.skip();
+        return;
+      }
+
+      loader = new Loader('tests/templates');
+      tests = {
+        'a {% switch 1 %}{% case 1 %}[{% include "item.njk" %}]{% default %}no{% endswitch %} z':
+          'a [showing 5] z',
+        'a {% switch 1 %}{% case 1 %}{% case 2 %}{% include "item.njk" %}{% endswitch %} z':
+          'a showing 5 z',
+        'a {% switch 3 %}{% case 1 %}{% include "item.njk" %}{% endswitch %} z':
+          'a  z',
+        'a {% switch 3 %}{% case 1 %}no{% default %}{% include "item.njk" %}!{% endswitch %} z':
+          'a showing 5! z',
+        'a {% switch 1 %}{% case 1 %}{% import "import.njk" as imp %}{{ imp.foo() }}{% endswitch %} z':
+          'a Here\'s a macro z',
+        'a {% switch 1 %}{% case 1 %}{% from "import.njk" import bar %}{{ bar }}{% endswitch %} z':
+          'a baz z',
+        'a {% ifAsync 1 %}{% switch 1 %}{% case 1 %}{% include "item.njk" %}{% endswitch %}!{% endif %} z':
+          'a showing 5! z',
+        '{% asyncEach i in [1, 2] %}{% switch i %}{% case 1 %}{% include "item.njk" %}{% endswitch %}{{ i }}{% endeach %} z':
+          'showing 512 z'
+      };
+
+      Object.keys(tests).forEach(function(tmpl) {
+        var env = new Environment({
+          async: true,
+          getSource: function(name, cb) {
+            setTimeout(function() {
+              cb(null, loader.getSource(name));
+            }, 1);
+          }
+        });
+
+        render(tmpl, {item: 5}, {}, env, function(err, res) {
+          expect(res).to.be(tests[tmpl]);
+        });
+      });
+
+      finish(done);
+    });
+
+    it('should wait for async filters inside switch statements', function(done) {
+      var opts = {
+        asyncFilters: {
+          later: function(val, cb) {
+            setTimeout(function() {
+              cb(null, val + '!');
+            }, 1);
+          }
+        }
+      };
+
+      render('{% for i in [1, 2] %}{% switch i %}{% case 1 %}{{ "one" | later }} ' +
+        '{% default %}{{ "other" | later }} {% endswitch %}{% endfor %}z',
+      {}, opts, function(err, res) {
+        expect(res).to.be('one! other! z');
+      });
+
+      finish(done);
+    });
+
     it('should include 130 templates without call stack size exceed', function(done) {
       equal('{% include "includeMany.njk" %}',
         new Array(131).join('FooInclude \n'));

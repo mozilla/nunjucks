@@ -572,7 +572,7 @@ class Compiler extends Obj {
     });
   }
 
-  compileSwitch(node, frame) {
+  compileSwitch(node, frame, async) {
     this._emit('switch (');
     this.compile(node.expr, frame);
     this._emit(') {');
@@ -580,17 +580,38 @@ class Compiler extends Obj {
       this._emit('case ');
       this.compile(c.cond, frame);
       this._emit(': ');
-      this.compile(c.body, frame);
+      this._withScopedSyntax(() => {
+        this.compile(c.body, frame);
+
+        if (async && c.body.children.length) {
+          this._emit('cb()');
+        }
+      });
       // preserve fall-throughs
       if (c.body.children.length) {
         this._emitLine('break;');
       }
     });
-    if (node.default) {
+    if (node.default || async) {
       this._emit('default:');
-      this.compile(node.default, frame);
+      this._withScopedSyntax(() => {
+        if (node.default) {
+          this.compile(node.default, frame);
+        }
+
+        if (async) {
+          this._emit('cb()');
+        }
+      });
     }
     this._emit('}');
+  }
+
+  compileSwitchAsync(node, frame) {
+    this._emit('(function(cb) {');
+    this.compileSwitch(node, frame, true);
+    this._emit('})(' + this._makeCallback());
+    this._addScopeLevel();
   }
 
   compileIf(node, frame, async) {
