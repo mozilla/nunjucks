@@ -27,6 +27,11 @@ function mapCOW(arr, func) {
 }
 
 function walk(ast, func, depthFirst) {
+  // the cases of a Switch are a plain array
+  if (lib.isArray(ast)) {
+    return mapCOW(ast, (node) => walk(node, func, depthFirst));
+  }
+
   if (!(ast instanceof nodes.Node)) {
     return ast;
   }
@@ -157,7 +162,8 @@ function liftSuper(ast) {
 
 function convertStatements(ast) {
   return depthWalk(ast, (node) => {
-    if (!(node instanceof nodes.If) && !(node instanceof nodes.For)) {
+    if (!(node instanceof nodes.If) && !(node instanceof nodes.For) &&
+      !(node instanceof nodes.Switch)) {
       return undefined;
     }
 
@@ -167,7 +173,11 @@ function convertStatements(ast) {
         child instanceof nodes.IfAsync ||
         child instanceof nodes.AsyncEach ||
         child instanceof nodes.AsyncAll ||
-        child instanceof nodes.CallExtensionAsync) {
+        child instanceof nodes.CallExtensionAsync ||
+        // The loader may be async. There are no async versions of the switch
+        // tag to choose from, like ifAsync and asyncEach.
+        (node instanceof nodes.Switch && (child instanceof nodes.Include ||
+          child instanceof nodes.Import || child instanceof nodes.FromImport))) {
         async = true;
         // Stop iterating by returning the node
         return child;
@@ -192,6 +202,14 @@ function convertStatements(ast) {
           node.name,
           node.body,
           node.else_
+        );
+      } else if (node instanceof nodes.Switch) {
+        return new nodes.SwitchAsync(
+          node.lineno,
+          node.colno,
+          node.expr,
+          node.cases,
+          node.default
         );
       }
     }

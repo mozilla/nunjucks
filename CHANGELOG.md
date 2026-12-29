@@ -4,6 +4,11 @@ Changelog
 Unreleased
 ----------
 
+* Fix `SyntaxError: Illegal break statement` when `include`, `import` or
+  `from` is used inside a `switch` tag, and support async loaders, filters and
+  extensions there. Fixes
+  [#1387](https://github.com/mozilla/nunjucks/issues/1387).
+
 3.2.5 (Dec 27 2026)
 -------------------
 

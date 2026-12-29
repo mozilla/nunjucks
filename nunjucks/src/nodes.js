@@ -110,6 +110,7 @@ const Extends = TemplateRef.extend('Extends');
 const Include = Node.extend('Include', { fields: ['template', 'ignoreMissing'] });
 const Set = Node.extend('Set', { fields: ['targets', 'value'] });
 const Switch = Node.extend('Switch', { fields: ['expr', 'cases', 'default'] });
+const SwitchAsync = Switch.extend('SwitchAsync');
 const Case = Node.extend('Case', { fields: ['cond', 'body'] });
 const Output = NodeList.extend('Output');
 const Capture = Node.extend('Capture', { fields: ['body'] });
@@ -242,6 +243,7 @@ module.exports = {
   Include: Include,
   Set: Set,
   Switch: Switch,
+  SwitchAsync: SwitchAsync,
   Case: Case,
   LookupVal: LookupVal,
   BinOp: BinOp,
