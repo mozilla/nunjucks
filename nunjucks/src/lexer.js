@@ -213,6 +213,12 @@ class Tokenizer {
         }
 
         return token(type, cur, lineno, colno);
+      } else if (intChars.indexOf(cur) !== -1 && this.previous() !== '.' &&
+        (tok = this._extractRegex(/^[0-9]+(\.[0-9]+)?e[-+]?[0-9]+(?!\w)/i))) {
+        // We've hit a number with an exponent. The sign and the dot are
+        // delimiters, so it has to be matched as a whole. After a dot it
+        // is an attribute name (foo.1e3)
+        return token(TOKEN_FLOAT, tok[0], lineno, colno);
       } else {
         // We are not at whitespace or a delimiter, so extract the
         // text and parse it

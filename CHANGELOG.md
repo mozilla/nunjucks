@@ -4,6 +4,9 @@ Changelog
 Unreleased
 ----------
 
+* Support numbers in scientific notation, such as `2.5e+20` and `1e3`. Fixes
+  [#1185](https://github.com/mozilla/nunjucks/issues/1185).
+
 3.2.5 (Dec 27 2026)
 -------------------
 
