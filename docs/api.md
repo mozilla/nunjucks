@@ -716,6 +716,42 @@ Exactly the same as [`precompile`](#precompile), but compiles a raw string.
 {% endapi %}
 {% raw %}
 
+### Precompiling for Node.js
+
+The default wrapper writes to `window.nunjucksPrecompiled` in the
+browser. To load a template with `require()` in Node.js, use the
+`wrapper` option to generate a CommonJS module instead.
+
+At build time, run this script to create `templates.cjs`:
+
+```js
+const fs = require('fs');
+const nunjucks = require('nunjucks');
+
+const source = nunjucks.precompileString('Hello, {{ name }}!', {
+  name: 'hello.njk',
+  wrapper(templates) {
+    return templates.map(({ name, template }) =>
+      `exports[${JSON.stringify(name)}] = (function() {\n${template}\n})();`
+    ).join('\n');
+  }
+});
+fs.writeFileSync('templates.cjs', source);
+```
+
+Load the module with `PrecompiledLoader` and pass the context to
+`render()`. You can render the same template with different values
+without recompiling it.
+
+```js
+const nunjucks = require('nunjucks');
+const loader = new nunjucks.PrecompiledLoader(require('./templates.cjs'));
+const env = new nunjucks.Environment(loader);
+
+console.log(env.render('hello.njk', { name: 'Ada' })); // Hello, Ada!
+console.log(env.render('hello.njk', { name: 'Sam' })); // Hello, Sam!
+```
+
 ## Asynchronous Support
 
 You only need to read this section if you are interested in
