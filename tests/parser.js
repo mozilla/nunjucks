@@ -131,6 +131,11 @@
           [nodes.Output,
             [nodes.Literal, 4.567]]]);
 
+      isAST(parser.parse('{{ 2.5e+20 }}'),
+        [nodes.Root,
+          [nodes.Output,
+            [nodes.Literal, 2.5e+20]]]);
+
       isAST(parser.parse('{{ "foo" }}'),
         [nodes.Root,
           [nodes.Output,

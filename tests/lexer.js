@@ -216,6 +216,40 @@
         lexer.TOKEN_VARIABLE_END);
     });
 
+    it('should parse numbers with an exponent', function() {
+      ['2e20', '2E20', '2e+20', '2e-20', '2.5e20', '2.5e+20', '2.5E-3'].forEach(function(num) {
+        tokens = lexer.lex('{{ ' + num + ' }}');
+        hasTokens(tokens,
+          lexer.TOKEN_VARIABLE_START,
+          [lexer.TOKEN_FLOAT, num],
+          lexer.TOKEN_VARIABLE_END);
+      });
+
+      tokens = lexer.lex('{%set foo=2.5e+20%}');
+      hasTokens(tokens,
+        lexer.TOKEN_BLOCK_START,
+        [lexer.TOKEN_SYMBOL, 'set'],
+        [lexer.TOKEN_SYMBOL, 'foo'],
+        [lexer.TOKEN_OPERATOR, '='],
+        [lexer.TOKEN_FLOAT, '2.5e+20'],
+        lexer.TOKEN_BLOCK_END);
+    });
+
+    it('should not parse names as numbers with an exponent', function() {
+      tokens = lexer.lex('{{ foo.1e3 2em 2e3em 2e+foo }}');
+      hasTokens(tokens,
+        lexer.TOKEN_VARIABLE_START,
+        [lexer.TOKEN_SYMBOL, 'foo'],
+        [lexer.TOKEN_OPERATOR, '.'],
+        [lexer.TOKEN_SYMBOL, '1e3'],
+        [lexer.TOKEN_SYMBOL, '2em'],
+        [lexer.TOKEN_SYMBOL, '2e3em'],
+        [lexer.TOKEN_SYMBOL, '2e'],
+        [lexer.TOKEN_OPERATOR, '+'],
+        [lexer.TOKEN_SYMBOL, 'foo'],
+        lexer.TOKEN_VARIABLE_END);
+    });
+
     it('should parse function calls', function() {
       tokens = lexer.lex('{{ foo(bar) }}');
       hasTokens(tokens,

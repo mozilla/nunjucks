@@ -737,7 +737,7 @@ and `-}}` will strip the whitespace after the variable.
 You can use many types of literal expressions that you are used to in javascript.
 
 * Strings: `"How are you?"`, `'How are you?'`
-* Numbers: `40`, `30.123`
+* Numbers: `40`, `30.123`, `2.5e+20`
 * Arrays: `[1, 2, "array"]`
 * Dicts: `{ one: 1, two: 2 }`
 * Boolean: `true`, `false`
