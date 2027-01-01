@@ -33,7 +33,7 @@ function batch(arr, linecount, fillWith) {
   }
 
   if (tmp.length) {
-    if (fillWith) {
+    if (fillWith !== undefined && fillWith !== null) {
       for (i = tmp.length; i < linecount; i++) {
         tmp.push(fillWith);
       }
@@ -424,7 +424,7 @@ function slice(arr, slices, fillWith) {
     const end = offset + ((i + 1) * sliceLength);
 
     const currSlice = arr.slice(start, end);
-    if (fillWith && i >= extra) {
+    if (fillWith !== undefined && fillWith !== null && i >= extra) {
       currSlice.push(fillWith);
     }
     res.push(currSlice);

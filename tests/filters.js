@@ -45,6 +45,13 @@
           '{% endfor %}'].join(''),
         '-12--34--56-');
 
+      equal('{% for a in [1,2,3]|batch(2, 0) %}[{{ a|join(",") }}]{% endfor %}',
+        '[1,2][3,0]');
+      equal('{% for a in [1,2,3]|batch(2, "") %}[{{ a|length }}]{% endfor %}',
+        '[2][2]');
+      equal('{% for a in [1,2,3]|batch(2, null) %}[{{ a|join(",") }}]{% endfor %}',
+        '[1,2][3]');
+
       finish(done);
     });
 
@@ -767,6 +774,13 @@
           arr: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
         },
         '--1234----567----8910--');
+
+      equal('{% for a in [1,2,3,4,5]|slice(3, 0) %}[{{ a|join(",") }}]{% endfor %}',
+        '[1,2][3,4][5,0]');
+      equal('{% for a in [1,2,3,4,5]|slice(3, "") %}[{{ a|length }}]{% endfor %}',
+        '[2][2][2]');
+      equal('{% for a in [1,2,3,4,5]|slice(3, null) %}[{{ a|join(",") }}]{% endfor %}',
+        '[1,2][3,4][5]');
 
       finish(done);
     });
