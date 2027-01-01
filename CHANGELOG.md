@@ -4,6 +4,9 @@ Changelog
 Unreleased
 ----------
 
+* Fix the `batch` and `slice` filters ignoring falsy `fillWith` values such
+  as `0` and `""`.
+
 3.2.5 (Dec 27 2026)
 -------------------
 
