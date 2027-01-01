@@ -722,10 +722,13 @@ The default wrapper writes to `window.nunjucksPrecompiled` in the
 browser. To load a template with `require()` in Node.js, use the
 `wrapper` option to generate a CommonJS module instead.
 
-At build time, run this script to create `templates.cjs`:
+Save both scripts in the same directory. At build time, run
+`node build.cjs` to create `templates.cjs` alongside them.
 
 ```js
+// build.cjs
 const fs = require('fs');
+const path = require('path');
 const nunjucks = require('nunjucks');
 
 const source = nunjucks.precompileString('Hello, {{ name }}!', {
@@ -736,7 +739,7 @@ const source = nunjucks.precompileString('Hello, {{ name }}!', {
     ).join('\n');
   }
 });
-fs.writeFileSync('templates.cjs', source);
+fs.writeFileSync(path.join(__dirname, 'templates.cjs'), source);
 ```
 
 Load the module with `PrecompiledLoader` and pass the context to
@@ -744,6 +747,7 @@ Load the module with `PrecompiledLoader` and pass the context to
 without recompiling it.
 
 ```js
+// render.cjs
 const nunjucks = require('nunjucks');
 const loader = new nunjucks.PrecompiledLoader(require('./templates.cjs'));
 const env = new nunjucks.Environment(loader);
